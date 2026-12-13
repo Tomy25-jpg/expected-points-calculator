@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport"
+  content="width=device-width, initial-scale=1">
+<title>Expected points calculator</title>
+<style>
+  body {
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 20px;
+    font-family: system-ui, sans-serif;
+    background: #f4f7f5;
+    color: #14201a;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+  }
+  label { display: block; margin-top: 12px; }
+  input {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 10px;
+    font-size: 18px;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+  }
+  .xp { font-size: 44px; font-weight: 800; }
+  .home { color: #1f6f50; }
+  .away { color: #2b4c9b; }
+  .bar { display: flex; height: 14px; }
+  section { margin-top: 28px; }
+</style>
+</head>
+<body>
+<h1>Expected points</h1>
+
+<div class="grid">
+  <label>Home xG
+    <input id="homeXg" inputmode="decimal">
+  </label>
+  <label>Away xG
+    <input id="awayXg" inputmode="decimal">
+  </label>
+  <label>Home xGOT
+    <input id="homeXgot" inputmode="decimal">
+  </label>
+  <label>Away xGOT
+    <input id="awayXgot" inputmode="decimal">
+  </label>
+</div>
+
+<section id="xg"></section>
+<section id="xgot"></section>
+
+<script>
+// Probability of scoring 0..25 goals
+function poisson(lambda) {
+  const probs = [Math.exp(-lambda)];
+  for (let k = 1; k <= 25; k++) {
+    probs.push((probs[k - 1] * lambda) / k);
+  }
+  return probs;
+}
+
+function chances(homeXg, awayXg) {
+  const away = poisson(awayXg);
+  let w = 0, d = 0, l = 0;
+  poisson(homeXg).forEach((ph, i) => {
+    away.forEach((pa, j) => {
+      if (i > j) w += ph * pa;
+      else if (i === j) d += ph * pa;
+      else l += ph * pa;
+    });
+  });
+  const t = w + d + l;
+  return [w / t, d / t, l / t];
+}
+
+// Returns null for blank or invalid input
+function read(id) {
+  const text = document.getElementById(id)
+    .value.trim().replace(",", ".");
+  if (text === "") return null;
+  const n = Number(text);
+  return n >= 0 && n <= 10 ? n : null;
+}
+
+const pct = (p) => (p * 100).toFixed(1) + "%";
+
+function show(id, title, homeId, awayId) {
+  const box = document.getElementById(id);
+  const h = read(homeId);
+  const a = read(awayId);
+
+  if (h === null || a === null) {
+    box.innerHTML =
+      `<p>Enter both ${title} values (0 to 10).</p>`;
+    return;
+  }
+
+  const [w, d, l] = chances(h, a);
+  box.innerHTML = `
+    <h2>From ${title}</h2>
+    <div class="row xp">
+      <span class="home">
+        ${(3 * w + d).toFixed(2)}
+      </span>
+      <span class="away">
+        ${(3 * l + d).toFixed(2)}
+      </span>
+    </div>
+    <div class="row">
+      <span>Home xP</span><span>Away xP</span>
+    </div>
+    <div class="bar">
+      <div style="width:${pct(w)};
+        background:#1f6f50"></div>
+      <div style="width:${pct(d)};
+        background:#b8bfbb"></div>
+      <div style="width:${pct(l)};
+        background:#2b4c9b"></div>
+    </div>
+    <div class="row">
+      <span>Win ${pct(w)}</span>
+      <span>Draw ${pct(d)}</span>
+      <span>Win ${pct(l)}</span>
+    </div>`;
+}
+
+function update() {
+  show("xg", "xG", "homeXg", "awayXg");
+  show("xgot", "xGOT", "homeXgot", "awayXgot");
+}
+
+document.addEventListener("input", update);
+update();
+</script>
+</body>
+</html>
